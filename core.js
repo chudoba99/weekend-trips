@@ -471,6 +471,96 @@ function bestOverall(trips, limit) {
   return Object.values(byPlace).sort((a, b) => b.score - a.score).slice(0, limit || 99);
 }
 
+// ---------- ideas without a set place ----------
+
+// needs: mild = dry and not too hot, warm = mild and at least 22°, sky = a visible sunrise,
+// clear = few clouds, camp = mild with little rain, bad = too hot or wet to be out. None = any weather.
+const IDEAS = [
+  { icon: "🌅", name: "A beach walk at sunrise", needs: "sky", windows: ["sunrise"] },
+  { icon: "🥐", name: "Breakfast out at sunrise", needs: "sky", windows: ["sunrise"] },
+  { icon: "🏊", name: "A morning swim", needs: "warm", windows: ["early"] },
+  { icon: "🏖️", name: "The beach", needs: "warm", windows: ["early", "evening"] },
+  { icon: "💦", name: "A swim at the local pool", needs: "warm", windows: ["early", "evening"] },
+  { icon: "🚲", name: "A bike ride on a river track", needs: "mild", windows: ["early", "evening"] },
+  { icon: "🧺", name: "A picnic", needs: "mild", windows: ["evening", "early"] },
+  { icon: "🍓", name: "A slow walk round a weekend market", needs: "mild", windows: ["early"] },
+  { icon: "⛳", name: "Mini golf", needs: "mild", windows: ["evening", "late"] },
+  { icon: "✨", name: "Stargazing with a thermos of tea", needs: "clear", windows: ["dark"] },
+  { icon: "⛺", name: "A Friday night camp", needs: "camp", windows: ["friday"] },
+  { icon: "🎳", name: "Ten pin bowling", inside: true, windows: ["late", "evening"] },
+  { icon: "🏎️", name: "Go karting", inside: true, windows: ["late", "evening"] },
+  { icon: "⛸️", name: "Ice skating", inside: true, windows: ["late", "evening"] },
+  { icon: "🗝️", name: "An escape room", inside: true, windows: ["late", "evening"] },
+  { icon: "🕹️", name: "An arcade night", inside: true, windows: ["night"] },
+  { icon: "🍿", name: "A movie day at home", inside: true, needs: "bad", windows: ["midday"] },
+  { icon: "🎬", name: "A movie night at home", inside: true, windows: ["night"] },
+  { icon: "🎲", name: "A game night at home", inside: true, windows: ["night"] },
+  { icon: "🍳", name: "Cook a new recipe together", inside: true, windows: ["evening", "night"] },
+];
+
+// The times each window covers, kept clear of the prayers. The drive isn't included.
+function ideaWindows(day, origin, settings) {
+  const p = prayerTimes(day, origin.lat, origin.lon, settings);
+  const at = (s) => { const t = parseHM(s); return sydneyTime(day.y, day.m, day.d, t.h, t.m); };
+  const homeBy = at(settings.homeBy);
+  const early = new Date(Math.max(addMin(p.sunrise, 20), at("6:30")));
+  const earlyEnd = new Date(Math.min(addMin(early, 210), homeBy));
+  const f = new Date(Date.UTC(day.y, day.m - 1, day.d - 1));
+  const fri = prayerTimes({ y: f.getUTCFullYear(), m: f.getUTCMonth() + 1, d: f.getUTCDate() }, origin.lat, origin.lon, settings);
+  const span = (a, b) => `${fmtTime(a)} to ${fmtTime(b)}`;
+  // last: when it is too late to suggest it.
+  const win = (from, to, text, last) => ({ from, to, text, last: last || addMin(to, -60) });
+  const afterAsr = addMin(p.asr, 15), beforeMaghrib = addMin(p.maghrib, -10);
+  return {
+    sunrise: win(addMin(p.sunrise, -15), addMin(p.sunrise, 75), `Pray Fajr first. Sunrise is ${fmtTime(p.sunrise)}`, p.sunrise),
+    early: win(early, earlyEnd, span(early, earlyEnd)),
+    late: win(at("10:00"), homeBy, span(at("10:00"), homeBy)),
+    midday: win(addMin(p.dhuhr, 20), p.asr, `After Dhuhr, ${span(addMin(p.dhuhr, 20), p.asr)}`),
+    evening: win(afterAsr, beforeMaghrib, `After Asr, ${span(afterAsr, beforeMaghrib)}`),
+    night: win(addMin(p.maghrib, 20), addMin(p.maghrib, 180), `After Maghrib, from ${fmtTime(addMin(p.maghrib, 20))}`),
+    // shortcut: Isha is taken as 110 minutes after Maghrib, work it out properly if the app ever shows Isha
+    dark: win(addMin(p.maghrib, 110), addMin(p.maghrib, 200), `After Isha, from about ${fmtTime(addMin(p.maghrib, 110))}`),
+    friday: day.label === "Sat" ? win(addMin(fri.asr, 15), at("9:00"), "Friday after Asr until Saturday morning", fri.maghrib) : null,
+  };
+}
+
+function suits(needs, h, win, settings) {
+  if (!needs) return true;
+  const w = h && summarise(h, win.from, win.to);
+  if (!w || w.feelsMax === null || w.rainMax === null) return false;   // no forecast, so don't guess
+  const mild = w.feelsMax <= settings.maxFeels && w.rainMax <= 60 && !(w.code >= 95);
+  if (needs === "bad") return !mild;
+  if (!mild) return false;
+  if (needs === "warm") return w.feelsMax >= 22;
+  if (needs === "camp") return w.rainMax <= 30;
+  if (needs === "sky" || needs === "clear") {
+    const sky = skyAt(h, needs === "sky" ? addMin(win.from, 15) : win.from);
+    if (!sky || sky.low === null || sky.rain > 30 || sky.code === 45 || sky.code === 48) return false;
+    return needs === "sky" ? sky.low <= 60 : Math.max(sky.low, sky.mid, sky.high) <= 40;
+  }
+  return true;
+}
+
+// The ideas that suit one day, each in the first of its windows that fits. h is the forecast at home.
+function ideasForDay(h, day, settings, now) {
+  settings = Object.assign({}, DEFAULTS, settings || {});
+  now = now || new Date();
+  if (!settings.origin) return [];
+  const wins = ideaWindows(day, settings.origin, settings);
+  const out = [];
+  for (const idea of IDEAS) {
+    const win = idea.windows.map((k) => wins[k]).find((w) => w && w.to - w.from >= 60 * MIN &&
+      now < w.last && suits(idea.needs, h, w, settings));
+    if (win) out.push({ ...idea, text: win.text, from: win.from, weather: h && !idea.inside ? summarise(h, win.from, win.to) : null });
+  }
+  return out;
+}
+
+// The places plus home, so one forecast request covers the trips and the ideas.
+function forecastPoints(places, origin) {
+  return origin ? places.concat({ id: "home", lat: origin.lat, lon: origin.lon }) : places;
+}
+
 const KIND_LABEL = { morning: "Morning", sunrise: "Sunrise", evening: "Evening", sunset: "Sunset" };
 
 // Plain-word rating for a score. 100 = fine conditions with nothing for or against.
@@ -495,5 +585,6 @@ const Core = {
   geocodeUrl, parseGeocode, drivesUrl, parseDrives, estimateDrive, withDrives,
   sydneyParts, sydneyTime, fmtTime, fmtDay, addMin, weekendDays,
   prayerTimes, weatherUrl, parseWeather, planTrips, bestForDay, bestOverall, mapsLinks, rating,
+  IDEAS, ideasForDay, forecastPoints,
 };
 if (typeof module !== "undefined") module.exports = Core;

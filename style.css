@@ -159,6 +159,16 @@ h1 { font-size: 32px; line-height: 1.05; margin: 0; letter-spacing: -0.025em; fo
 }
 .banner { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
 
+.ideas { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
+.ideas h2 { margin: 0; font-size: 21px; letter-spacing: -0.01em; }
+.ideas p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+.ideas h3 { margin: 18px 0 2px; font-size: 14px; color: var(--accent); }
+.ideas ul { list-style: none; padding: 0; margin: 0; }
+.ideas li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ideas li:last-child { border-bottom: 0; }
+.ideas b { display: block; }
+.ideas small { display: block; color: var(--muted); font-size: 13px; }
+
 .dropped { margin: 8px 0 16px; font-size: 14px; color: var(--muted); background: var(--surface); border-radius: 16px; padding: 4px 14px; border: 1px solid var(--line); }
 .dropped summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 .dropped ul { padding-left: 18px; margin: 4px 0 10px; }

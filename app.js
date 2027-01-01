@@ -28,13 +28,14 @@
 
   async function loadWeather(force) {
     const cached = store.get("weather");
-    const fresh = cached && Date.now() - cached.fetchedAt < 60 * 60 * 1000;
+    const home = originKey(settings.origin);
+    const fresh = cached && cached.home === home && Date.now() - cached.fetchedAt < 60 * 60 * 1000;
     if (cached && fresh && !force) { weather = cached; return; }
     $("#refresh").classList.add("spin");
     try {
-      const res = await fetch(C.weatherUrl(ALL_PLACES));
+      const res = await fetch(C.weatherUrl(C.forecastPoints(ALL_PLACES, settings.origin)));
       if (!res.ok) throw new Error("HTTP " + res.status);
-      weather = { fetchedAt: Date.now(), json: await res.json() };
+      weather = { fetchedAt: Date.now(), home, json: await res.json() };
       store.set("weather", weather);
     } catch (e) {
       weather = cached || null;
@@ -75,7 +76,7 @@
       $("#list").innerHTML = `<div class="empty"><p>Drive times and prayer times are worked out from your home.</p>
         <button class="btn primary" id="empty-home">Set your home</button></div>`;
       $("#empty-home").onclick = openHome;
-      $("#dropped").hidden = true;
+      $("#dropped").hidden = $("#ideas").hidden = true;
       return;
     }
 
@@ -90,7 +91,7 @@
     else setStatus(`${weather.offline ? "Offline. Forecast from" : "Forecast updated"} ${C.fmtTime(new Date(weather.fetchedAt))}`);
 
     const places = C.withDrives(ALL_PLACES, o, drives);
-    const wmap = weather ? C.parseWeather(weather.json, ALL_PLACES) : {};
+    const wmap = weather ? C.parseWeather(weather.json, weather.home === originKey(o) ? C.forecastPoints(ALL_PLACES, o) : ALL_PLACES) : {};
     const trips = C.planTrips(places, wmap, days, settings, now);
 
     const tabs = $("#day-tabs");
@@ -118,6 +119,19 @@
       list.insertAdjacentHTML("beforeend", `<p class="empty">No trips fit your rules this day. It may be too hot, too wet, or already too late. Try the other day or next weekend.</p>`);
     }
     best.forEach((t, i) => list.appendChild(card(t, i === 0)));
+
+    const ideas = C.ideasForDay(wmap.home, days.find((d) => d.key === activeDay), settings, now);
+    for (const inside of [false, true]) {
+      const box = $(inside ? "#ideas-in" : "#ideas-out");
+      const some = ideas.filter((i) => !!i.inside === inside);
+      box.hidden = !some.length;
+      box.querySelector("ul").innerHTML = some.map((i) => {
+        const w = i.weather;
+        return `<li><span aria-hidden="true">${i.icon}</span><div><b>${i.name}</b><small>${i.text}${
+          w ? `. Feels up to ${Math.round(w.feelsMax)}°, rain ${w.rainMax}%${w.uvMax >= 6 ? `, UV ${Math.round(w.uvMax)}` : ""}` : ""}</small></div></li>`;
+      }).join("");
+    }
+    $("#ideas").hidden = !ideas.length;
 
     const shown = new Set(best.map((t) => t.place.id));
     const why = {};
@@ -247,7 +261,7 @@
     homeDlg.close();
     setStatus("Working out drive times…");
     await loadDrives(true);
-    if (!weather) await loadWeather(false);
+    await loadWeather(false);
     render();
   }
   $("#origin-label").onclick = openHome;
