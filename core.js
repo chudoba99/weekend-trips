@@ -476,26 +476,26 @@ function bestOverall(trips, limit) {
 // needs: mild = dry and not too hot, warm = mild and at least 22°, sky = a visible sunrise,
 // clear = few clouds, camp = mild with little rain, bad = too hot or wet to be out. None = any weather.
 const IDEAS = [
-  { icon: "🌅", name: "A beach walk at sunrise", needs: "sky", windows: ["sunrise"] },
-  { icon: "🥐", name: "Breakfast out at sunrise", needs: "sky", windows: ["sunrise"] },
-  { icon: "🏊", name: "A morning swim", needs: "warm", windows: ["early"] },
-  { icon: "🏖️", name: "The beach", needs: "warm", windows: ["early", "evening"] },
-  { icon: "💦", name: "A swim at the local pool", needs: "warm", windows: ["early", "evening"] },
-  { icon: "🚲", name: "A bike ride on a river track", needs: "mild", windows: ["early", "evening"] },
-  { icon: "🧺", name: "A picnic", needs: "mild", windows: ["evening", "early"] },
-  { icon: "🍓", name: "A slow walk round a weekend market", needs: "mild", windows: ["early"] },
-  { icon: "⛳", name: "Mini golf", needs: "mild", windows: ["evening", "late"] },
-  { icon: "✨", name: "Stargazing with a thermos of tea", needs: "clear", windows: ["dark"] },
-  { icon: "⛺", name: "A Friday night camp", needs: "camp", windows: ["friday"] },
-  { icon: "🎳", name: "Ten pin bowling", inside: true, windows: ["late", "evening"] },
-  { icon: "🏎️", name: "Go karting", inside: true, windows: ["late", "evening"] },
-  { icon: "⛸️", name: "Ice skating", inside: true, windows: ["late", "evening"] },
-  { icon: "🗝️", name: "An escape room", inside: true, windows: ["late", "evening"] },
-  { icon: "🕹️", name: "An arcade night", inside: true, windows: ["night"] },
-  { icon: "🍿", name: "A movie day at home", inside: true, needs: "bad", windows: ["midday"] },
-  { icon: "🎬", name: "A movie night at home", inside: true, windows: ["night"] },
-  { icon: "🎲", name: "A game night at home", inside: true, windows: ["night"] },
-  { icon: "🍳", name: "Cook a new recipe together", inside: true, windows: ["evening", "night"] },
+  { icon: "🌅", name: "A beach walk at sunrise", photo: "beach-walk-at-sunrise", needs: "sky", windows: ["sunrise"] },
+  { icon: "🥐", name: "Breakfast out at sunrise", photo: "breakfast-out-at-sunrise", needs: "sky", windows: ["sunrise"] },
+  { icon: "🏊", name: "A morning swim", photo: "morning-swim", needs: "warm", windows: ["early"] },
+  { icon: "🏖️", name: "The beach", photo: "beach", needs: "warm", windows: ["early", "evening"] },
+  { icon: "💦", name: "A swim at the local pool", photo: "swim-at-the-local-pool", needs: "warm", windows: ["early", "evening"] },
+  { icon: "🚲", name: "A bike ride on a river track", photo: "bike-ride-on-a-river-track", needs: "mild", windows: ["early", "evening"] },
+  { icon: "🧺", name: "A picnic", photo: "picnic", needs: "mild", windows: ["evening", "early"] },
+  { icon: "🍓", name: "A slow walk round a weekend market", photo: "slow-walk-round-a-weekend-market", needs: "mild", windows: ["early"] },
+  { icon: "⛳", name: "Mini golf", photo: "mini-golf", needs: "mild", windows: ["evening", "late"] },
+  { icon: "✨", name: "Stargazing with a thermos of tea", photo: "stargazing-with-a-thermos-of-tea", needs: "clear", windows: ["dark"] },
+  { icon: "⛺", name: "A Friday night camp", photo: "friday-night-camp", needs: "camp", windows: ["friday"] },
+  { icon: "🎳", name: "Ten pin bowling", photo: "ten-pin-bowling", inside: true, windows: ["late", "evening"] },
+  { icon: "🏎️", name: "Go karting", photo: "go-karting", inside: true, windows: ["late", "evening"] },
+  { icon: "⛸️", name: "Ice skating", photo: "ice-skating", inside: true, windows: ["late", "evening"] },
+  { icon: "🗝️", name: "An escape room", photo: "escape-room", inside: true, windows: ["late", "evening"] },
+  { icon: "🕹️", name: "An arcade night", photo: "arcade-night", inside: true, windows: ["night"] },
+  { icon: "🍿", name: "A movie day at home", photo: "movie-day-at-home", inside: true, home: true, needs: "bad", windows: ["midday"] },
+  { icon: "🎬", name: "A movie night at home", photo: "movie-night-at-home", inside: true, home: true, windows: ["night"] },
+  { icon: "🎲", name: "A game night at home", photo: "game-night-at-home", inside: true, home: true, windows: ["night"] },
+  { icon: "🍳", name: "Cook a new recipe together", photo: "cook-a-new-recipe-together", inside: true, home: true, windows: ["evening", "night"] },
 ];
 
 // The times each window covers, kept clear of the prayers. The drive isn't included.
@@ -549,11 +549,50 @@ function ideasForDay(h, day, settings, now) {
   const wins = ideaWindows(day, settings.origin, settings);
   const out = [];
   for (const idea of IDEAS) {
-    const win = idea.windows.map((k) => wins[k]).find((w) => w && w.to - w.from >= 60 * MIN &&
-      now < w.last && suits(idea.needs, h, w, settings));
-    if (win) out.push({ ...idea, text: win.text, from: win.from, weather: h && !idea.inside ? summarise(h, win.from, win.to) : null });
+    const key = idea.windows.find((k) => wins[k] && wins[k].to - wins[k].from >= 60 * MIN &&
+      now < wins[k].last && suits(idea.needs, h, wins[k], settings));
+    const win = wins[key];
+    if (win) out.push({ ...idea, key, text: win.text, from: win.from, to: win.to, weather: h && !idea.inside ? summarise(h, win.from, win.to) : null });
   }
   return out;
+}
+
+// The same ideas under the time of day they suit, with the time and weather said once for each group.
+// After Dhuhr only turns up when it's too hot or wet to be out.
+const IDEA_GROUPS = [
+  { name: "Morning", keys: ["sunrise", "early", "late"] },
+  { name: "After Dhuhr", keys: ["midday"] },
+  { name: "After Asr", keys: ["evening", "friday"] },
+  { name: "After Isha", keys: ["night", "dark"] },
+];
+function groupIdeas(ideas, h, day, settings) {
+  settings = Object.assign({}, DEFAULTS, settings || {});
+  const wins = ideaWindows(day, settings.origin, settings);
+  const sunrise = wins.sunrise.text;
+  const span = (a, b) => `${fmtTime(a)} to ${fmtTime(b)}`;
+  return IDEA_GROUPS.map(({ name, keys }) => {
+    const list = ideas.filter((i) => keys.includes(i.key)).map((i) => ({ ...i, group: name,
+      // Only where an idea's time isn't the group's own.
+      note: i.key === "friday" ? "From Friday, after Asr" : i.key === "late" ? `From ${fmtTime(i.from)}` : "" }));
+    if (!list.length) return null;
+    const timed = list.filter((i) => i.key !== "sunrise" && i.key !== "friday");
+    const from = new Date(Math.min(...timed.map((i) => i.from))), to = new Date(Math.max(...timed.map((i) => i.to)));
+    let time = "";
+    if (name === "After Isha") time = `From about ${fmtTime(wins.dark.from)}`;
+    else if (name === "After Asr") time = span(wins.evening.from, wins.evening.to);
+    else if (timed.length) time = span(from, to);
+    if (list.some((i) => i.key === "sunrise")) time = [time, sunrise].filter(Boolean).join(". ");
+    // The weather covers the hours the group says.
+    const hours = name === "After Isha" ? wins.dark : name === "After Asr" ? wins.evening : timed.length ? { from, to } : wins.sunrise;
+    for (const i of list) if (i.key === "late" && +i.from === +from) i.note = "";
+    return { name, time, weather: h ? summarise(h, hours.from, hours.to) : null, ideas: list };
+  }).filter(Boolean);
+}
+
+// One idea at random, never the last one again.
+function pickIdea(ideas, last, random) {
+  const pool = ideas.filter((i) => i.name !== last);
+  return pool.length ? pool[Math.floor((random || Math.random)() * pool.length)] : null;
 }
 
 // The places plus home, so one forecast request covers the trips and the ideas.
@@ -585,6 +624,6 @@ const Core = {
   geocodeUrl, parseGeocode, drivesUrl, parseDrives, estimateDrive, withDrives,
   sydneyParts, sydneyTime, fmtTime, fmtDay, addMin, weekendDays,
   prayerTimes, weatherUrl, parseWeather, planTrips, bestForDay, bestOverall, mapsLinks, rating,
-  IDEAS, ideasForDay, forecastPoints,
+  IDEAS, ideasForDay, groupIdeas, pickIdea, forecastPoints,
 };
 if (typeof module !== "undefined") module.exports = Core;

@@ -16,6 +16,10 @@
   let weather = null;       // { fetchedAt, json, offline? }
   let drives = {};          // { placeId: minutes } from the current home
   let activeDay = null;     // day key
+  let onIdeas = false;      // the Ideas tab is open
+  let where = "";           // "out", "in", "home", or "" for all of them
+  let picked = null;        // { idea, day } on the card at the top of Ideas
+  let lastPick = "";        // its name, so the same idea never comes twice in a row
   const KIND_ICON = { morning: "☀️", sunrise: "🌅", evening: "🌤️", sunset: "🌇" };
   const HIGHLIGHT = { waterfall: "💧 Waterfall", view: "⛰️ View", both: "💧⛰️ Waterfall + view" };
   const SHADE = { shaded: "🌳 Shaded", partial: "🌤 Some shade", exposed: "☀️ Little shade" };
@@ -80,10 +84,11 @@
       return;
     }
 
-    const days = C.weekendDays(now, settings.weekOffset);
+    const today = C.sydneyParts(now);
+    const todayKey = `${today.y}-${String(today.m).padStart(2, "0")}-${String(today.d).padStart(2, "0")}`;
+    // Ideas has both weekends on the one page, without a day that's over.
+    const days = onIdeas ? [0, 1].flatMap((n) => C.weekendDays(now, n)).filter((d) => d.key >= todayKey) : C.weekendDays(now, settings.weekOffset);
     if (!activeDay || !days.find((d) => d.key === activeDay)) {
-      const today = C.sydneyParts(now);
-      const todayKey = `${today.y}-${String(today.m).padStart(2, "0")}-${String(today.d).padStart(2, "0")}`;
       activeDay = (days.find((d) => d.key >= todayKey) || days[0]).key;
     }
 
@@ -92,10 +97,25 @@
 
     const places = C.withDrives(ALL_PLACES, o, drives);
     const wmap = weather ? C.parseWeather(weather.json, weather.home === originKey(o) ? C.forecastPoints(ALL_PLACES, o) : ALL_PLACES) : {};
-    const trips = C.planTrips(places, wmap, days, settings, now);
-
     const tabs = $("#day-tabs");
     tabs.innerHTML = "";
+    tabs.classList.toggle("short", onIdeas);
+    $("#ideas").hidden = !onIdeas;
+    $("#list").hidden = onIdeas;
+    if (onIdeas) {
+      $("#dropped").hidden = true;
+      for (const d of days) {
+        const b = document.createElement("button");
+        b.className = d.key === activeDay ? "on" : "";
+        b.innerHTML = `<strong>${d.label} ${d.d}</strong>`;
+        b.onclick = () => { activeDay = d.key; render(); };
+        tabs.appendChild(b);
+      }
+      renderIdeas(wmap.home, days.find((d) => d.key === activeDay), now);
+      return;
+    }
+    const trips = C.planTrips(places, wmap, days, settings, now);
+
     for (const d of days) {
       const best = C.bestForDay(trips, d.key, 1)[0];
       const b = document.createElement("button");
@@ -120,19 +140,6 @@
     }
     best.forEach((t, i) => list.appendChild(card(t, i === 0)));
 
-    const ideas = C.ideasForDay(wmap.home, days.find((d) => d.key === activeDay), settings, now);
-    for (const inside of [false, true]) {
-      const box = $(inside ? "#ideas-in" : "#ideas-out");
-      const some = ideas.filter((i) => !!i.inside === inside);
-      box.hidden = !some.length;
-      box.querySelector("ul").innerHTML = some.map((i) => {
-        const w = i.weather;
-        return `<li><span aria-hidden="true">${i.icon}</span><div><b>${i.name}</b><small>${i.text}${
-          w ? `. Feels up to ${Math.round(w.feelsMax)}°, rain ${w.rainMax}%${w.uvMax >= 6 ? `, UV ${Math.round(w.uvMax)}` : ""}` : ""}</small></div></li>`;
-      }).join("");
-    }
-    $("#ideas").hidden = !ideas.length;
-
     const shown = new Set(best.map((t) => t.place.id));
     const why = {};
     for (const t of trips) {
@@ -147,6 +154,46 @@
       dl.appendChild(li);
     });
     $("#dropped").hidden = !Object.keys(why).length;
+  }
+
+  const feels = (w) => w && w.feelsMax !== null ? `Feels up to ${Math.round(w.feelsMax)}°, rain ${w.rainMax ?? 0}%${w.uvMax >= 6 ? `, UV ${Math.round(w.uvMax)}` : ""}` : "";
+
+  function renderIdeas(h, day, now) {
+    const fits = (i) => !where || where === (i.home ? "home" : i.inside ? "in" : "out");
+    const all = C.groupIdeas(C.ideasForDay(h, day, settings, now), h, day, settings);
+    const groups = all.map((g) => ({ ...g, ideas: g.ideas.filter(fits) })).filter((g) => g.ideas.length);
+    const ideas = groups.flatMap((g) => g.ideas);
+
+    // The card goes once its idea no longer fits the day or the filter.
+    const shown = picked && picked.day === day.key && ideas.find((i) => i.name === picked.name);
+    const btn = $("#pick");
+    btn.textContent = shown ? "Pick again" : "Pick for us";
+    btn.disabled = !C.pickIdea(ideas, lastPick);
+    btn.onclick = () => {
+      const i = C.pickIdea(ideas, lastPick);
+      if (!i) return;
+      picked = { name: i.name, day: day.key };
+      lastPick = i.name;
+      render();
+    };
+    const box = $("#picked");
+    const key = shown ? `${day.key}|${shown.name}` : "";
+    if (!shown) box.innerHTML = "";
+    else if (box.dataset.key !== key || !box.firstChild) {
+      const g = groups.find((x) => x.ideas.includes(shown));
+      const time = shown.key === "night" ? `After Isha. ${g.time}` : shown.text;
+      const w = shown.weather || g.weather;
+      box.innerHTML = `<article class="pick g-${g.name.split(" ").pop().toLowerCase()}">${shown.photo ? `<img src="photos/${shown.photo}.jpg" alt="">` : ""}
+        <div><span class="ic" aria-hidden="true">${shown.icon}</span><h3>${shown.name}</h3><p>${C.fmtDay(day)}. ${time}</p>${w ? `<p>${feels(w)}</p>` : ""}</div></article>`;
+      const img = box.querySelector("img");
+      if (img) img.onerror = () => img.remove();   // offline: the colours behind it stay
+    }
+    box.dataset.key = key;
+
+    document.querySelectorAll("#filters button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.where === where)));
+    $("#idea-groups").innerHTML = groups.map((g) => `<section><h3>${g.name}</h3><p>${[g.time, feels(g.weather)].filter(Boolean).join("<br>")}</p>
+      <ul>${g.ideas.map((i) => `<li><span aria-hidden="true">${i.icon}</span><b>${i.name}</b>${i.note ? `<small>${i.note}</small>` : ""}</li>`).join("")}</ul></section>`).join("")
+      || `<p class="empty">${all.length ? "None of these suit this day. Try another filter or another day." : "Nothing left for this day. Try another one."}</p>`;
   }
 
   function card(t, isTop) {
@@ -272,9 +319,16 @@
   $("#week-seg").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    settings.weekOffset = +b.dataset.week;
-    activeDay = null;
+    onIdeas = "ideas" in b.dataset;
+    if (!onIdeas) { settings.weekOffset = +b.dataset.week; activeDay = null; }
     document.querySelectorAll("#week-seg button").forEach((x) => x.classList.toggle("on", x === b));
+    render();
+  });
+
+  $("#filters").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    where = where === b.dataset.where ? "" : b.dataset.where;   // a second tap shows all of them again
     render();
   });
 

@@ -28,9 +28,10 @@
       </div>
     </div>
     <p class="sub" id="status">Loading forecast…</p>
-    <nav class="seg" id="week-seg" aria-label="Which weekend">
+    <nav class="seg" id="week-seg" aria-label="Trips and ideas">
       <button data-week="0" class="on">This weekend</button>
       <button data-week="1">Next weekend</button>
+      <button data-ideas>Ideas</button>
     </nav>
   </header>
 
@@ -39,10 +40,16 @@
   <main id="list" aria-live="polite"></main>
 
   <section class="ideas" id="ideas" aria-labelledby="ideas-h" hidden>
-    <h2 id="ideas-h">More ideas</h2>
-    <p>No set place. Times don't include the drive.</p>
-    <div id="ideas-out"><h3>Outside, going by the forecast at home</h3><ul></ul></div>
-    <div id="ideas-in"><h3>Indoors or at home</h3><ul></ul></div>
+    <h2 id="ideas-h" class="sr">Ideas</h2>
+    <button class="btn primary" id="pick" type="button">Pick for us</button>
+    <div id="picked" aria-live="polite"></div>
+    <div class="filters" id="filters" role="group" aria-label="Show only">
+      <button type="button" data-where="out" aria-pressed="false">Outside</button>
+      <button type="button" data-where="in" aria-pressed="false">Indoors</button>
+      <button type="button" data-where="home" aria-pressed="false">At home</button>
+    </div>
+    <div id="idea-groups"></div>
+    <p class="small">No set place. The weather is the forecast at home, and times don't include the drive.</p>
   </section>
 
   <details class="dropped" id="dropped" hidden>

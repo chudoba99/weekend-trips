@@ -68,6 +68,7 @@ h1 { font-size: 32px; line-height: 1.05; margin: 0; letter-spacing: -0.025em; fo
   flex: 1; border: 0; background: transparent; padding: 9px; border-radius: 10px; cursor: pointer;
   color: rgb(255 255 255 / 0.85); font-weight: 600; font-size: 15px;
 }
+.seg button { white-space: nowrap; flex: auto; padding: 9px 4px; }
 .seg button.on { background: #fff; color: #1f3a2c; box-shadow: 0 2px 6px rgb(0 0 0 / 0.15); }
 
 /* ---------- day tabs ---------- */
@@ -159,15 +160,34 @@ h1 { font-size: 32px; line-height: 1.05; margin: 0; letter-spacing: -0.025em; fo
 }
 .banner { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
 
-.ideas { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
-.ideas h2 { margin: 0; font-size: 21px; letter-spacing: -0.01em; }
-.ideas p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
-.ideas h3 { margin: 18px 0 2px; font-size: 14px; color: var(--accent); }
-.ideas ul { list-style: none; padding: 0; margin: 0; }
-.ideas li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.ideas li:last-child { border-bottom: 0; }
-.ideas b { display: block; }
-.ideas small { display: block; color: var(--muted); font-size: 13px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tabs.short { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tabs.short button { text-align: center; padding: 12px 4px; }
+.tabs.short strong { margin: 0; }
+#pick { width: 100%; min-height: 52px; font-size: 17px; cursor: pointer; }
+#pick:disabled { opacity: 0.55; cursor: default; }
+.pick {
+  position: relative; overflow: hidden; margin-top: 12px; min-height: 250px; display: flex; align-items: flex-end;
+  color: #fff; background: var(--g-morning); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.pick.g-asr { background: var(--g-evening); }
+.pick.g-isha { background: var(--g-sunset); }
+.pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pick > div { position: relative; width: 100%; padding: 100px 18px 16px; background: linear-gradient(rgb(13 20 17 / 0), rgb(13 20 17 / 0.62) 96px); text-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+.pick .ic { font-size: 30px; line-height: 1; }
+.pick h3 { margin: 6px 0 4px; font-size: 25px; line-height: 1.15; letter-spacing: -0.01em; }
+.pick p { margin: 2px 0 0; font-size: 15px; }
+.filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 4px; }
+.filters button { min-height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 15px; font-weight: 600; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#idea-groups h3 { margin: 20px 0 0; font-size: 21px; letter-spacing: -0.01em; }
+#idea-groups section > p, .small { margin: 2px 0 10px; color: var(--muted); font-size: 14px; }
+#idea-groups ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#idea-groups li { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 14px; }
+#idea-groups li span { display: block; font-size: 26px; line-height: 1; margin-bottom: 8px; }
+#idea-groups li b { display: block; line-height: 1.25; }
+#idea-groups li small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.small { margin: 18px 0; }
 
 .dropped { margin: 8px 0 16px; font-size: 14px; color: var(--muted); background: var(--surface); border-radius: 16px; padding: 4px 14px; border: 1px solid var(--line); }
 .dropped summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
